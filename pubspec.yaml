@@ -1,0 +1,59 @@
+name: voicenotes
+description: On-device voice note app with AI structuring — no cloud, no API calls.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Audio recording
+  record: ^6.2.0
+  just_audio: ^0.9.39
+  audio_waveforms: ^1.3.0
+
+  # On-device STT via sherpa-onnx (Whisper)
+  # sherpa_onnx: ^1.10.31
+
+  # On-device LLM (llama.cpp wrapper) — real pub.dev package, MIT license
+  # llama_cpp_dart: ^0.1.8
+
+  # Storage
+  sqflite: ^2.3.3+1
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+  # Permissions
+  permission_handler: ^11.3.1
+
+  # UI
+  flutter_markdown: ^0.7.4
+  google_fonts: ^6.2.1
+  flutter_animate: ^4.5.0
+  intl: ^0.19.0
+  uuid: ^4.4.2
+  share_plus: ^10.0.2
+
+  # File utils
+  file_picker: ^8.1.2
+  llama_cpp_dart: ^0.2.2
+  http: ^1.6.0
+  # fcllama: ^0.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/
+  fonts:
+    - family: SpaceMono
+      fonts:
+        - asset: assets/fonts/SpaceMono-Regular.ttf
+        - asset: assets/fonts/SpaceMono-Bold.ttf

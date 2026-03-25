@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceNotes — Speak. Structure. Save.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #0a0a0a;
+      --surface:   #111111;
+      --border:    #222222;
+      --accent:    #e8c547;
+      --accent-dim:#6b5a1e;
+      --text:      #f0ede6;
+      --muted:     #555250;
+      --subtle:    #1e1e1e;
+      --green:     #47e8a0;
+      --red:       #e84747;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── Grain overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.4;
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 48px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    nav.scrolled {
+      border-color: var(--border);
+      background: rgba(10,10,10,0.92);
+      backdrop-filter: blur(12px);
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .nav-logo-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    .nav-links {
+      display: flex;
+      gap: 32px;
+      list-style: none;
+    }
+    .nav-links a {
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: none;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      font-size: 12px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--bg);
+      background: var(--accent);
+      border: none;
+      padding: 10px 20px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+    .nav-cta:hover { opacity: 0.85; }
+
+    /* ── Hero ── */
+    .hero {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      padding: 120px 48px 80px;
+      position: relative;
+      align-items: center;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: 0; right: 0;
+      width: 50%;
+      height: 100%;
+      background: radial-gradient(ellipse at 70% 40%, rgba(232,197,71,0.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-left { padding-right: 60px; }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      padding: 6px 14px;
+      margin-bottom: 36px;
+      opacity: 0;
+      animation: fade-up 0.6s ease forwards 0.1s;
+    }
+
+    .hero-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(48px, 6vw, 80px);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-bottom: 28px;
+      opacity: 0;
+      animation: fade-up 0.6s ease forwards 0.2s;
+    }
+    .hero-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .hero-sub {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.7;
+      max-width: 420px;
+      margin-bottom: 48px;
+      opacity: 0;
+      animation: fade-up 0.6s ease forwards 0.3s;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      opacity: 0;
+      animation: fade-up 0.6s ease forwards 0.4s;
+    }
+    .btn-primary {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--bg);
+      background: var(--accent);
+      border: none;
+      padding: 14px 28px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.2s, transform 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn-ghost {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.2s;
+    }
+    .btn-ghost:hover { color: var(--text); }
+
+    /* ── Phone mockup ── */
+    .hero-right {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      animation: fade-up 0.7s ease forwards 0.5s;
+    }
+    .phone-wrap {
+      position: relative;
+      width: 280px;
+    }
+    .phone {
+      width: 280px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 36px;
+      padding: 32px 20px;
+      box-shadow:
+        0 0 0 1px rgba(232,197,71,0.08),
+        0 40px 80px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.04);
+      position: relative;
+      overflow: hidden;
+    }
+    .phone::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: 50%;
+      transform: translateX(-50%);
+      width: 80px; height: 24px;
+      background: var(--bg);
+      border-radius: 0 0 16px 16px;
+      z-index: 2;
+    }
+    .phone-screen {
+      background: var(--bg);
+      border-radius: 20px;
+      padding: 20px 16px;
+      min-height: 400px;
+    }
+    .phone-status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .phone-status span {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+    .status-badge {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      padding: 2px 8px;
+      letter-spacing: 0.1em;
+    }
+    .phone-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+    .phone-count {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .note-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .note-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .note-badge {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+    .badge-idea { background: rgba(232,197,71,0.12); color: var(--accent); }
+    .badge-todo { background: rgba(71,232,160,0.12); color: var(--green); }
+    .badge-meeting { background: rgba(74,158,255,0.12); color: #4a9eff; }
+    .note-date { font-size: 9px; color: var(--muted); }
+    .note-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .note-preview { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+    /* Animated recording indicator */
+    .recording-ring {
+      position: absolute;
+      bottom: 60px;
+      right: -20px;
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: rgba(232,71,71,0.15);
+      border: 1px solid rgba(232,71,71,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: ring-pulse 2s ease-in-out infinite;
+    }
+    .recording-ring::before {
+      content: '';
+      position: absolute;
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      border: 1px solid rgba(232,71,71,0.15);
+      animation: ring-expand 2s ease-in-out infinite;
+    }
+    .recording-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+    @keyframes ring-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    @keyframes ring-expand {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 0 48px;
+    }
+
+    /* ── How it works ── */
+    .section { padding: 100px 48px; }
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(32px, 4vw, 52px);
+      line-height: 1.1;
+      margin-bottom: 64px;
+    }
+    .section-title em { font-style: italic; color: var(--accent); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      position: relative;
+    }
+    .flow::before {
+      content: '';
+      position: absolute;
+      top: 28px;
+      left: 10%;
+      right: 10%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border) 20%, var(--border) 80%, transparent);
+    }
+    .flow-step {
+      padding: 0 24px;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .flow-step.visible { opacity: 1; transform: translateY(0); }
+    .flow-num {
+      width: 56px; height: 56px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 24px;
+      position: relative;
+      z-index: 1;
+    }
+    .flow-step-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .flow-step-body {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── Features ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+    .feature {
+      background: var(--bg);
+      padding: 40px 36px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.5s ease, transform 0.5s ease, background 0.2s;
+    }
+    .feature:hover { background: var(--subtle); }
+    .feature.visible { opacity: 1; transform: translateY(0); }
+    .feature-icon {
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+    .feature-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .feature-body {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── Categories showcase ── */
+    .categories {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .categories-inner {
+      padding: 100px 48px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+    }
+    .categories-left .section-title { margin-bottom: 24px; }
+    .categories-left p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 40px;
+    }
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .cat-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      cursor: default;
+      transition: border-color 0.2s, color 0.2s;
+      letter-spacing: 0.05em;
+    }
+    .cat-pill:hover { border-color: var(--accent); color: var(--accent); }
+
+    .transcript-demo {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .demo-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .demo-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .demo-body { padding: 24px 20px; }
+    .demo-raw {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .demo-arrow {
+      text-align: center;
+      font-size: 11px;
+      color: var(--accent);
+      margin-bottom: 20px;
+      letter-spacing: 0.1em;
+    }
+    .demo-structured .ds-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 18px;
+      margin-bottom: 12px;
+    }
+    .demo-structured p {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .demo-structured .checkitem {
+      font-size: 12px;
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+
+    /* ── Stack ── */
+    .stack-section { padding: 100px 48px; }
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 32px;
+      margin-top: 64px;
+    }
+    .stack-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 32px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .stack-card.visible { opacity: 1; transform: translateY(0); }
+    .stack-card-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .stack-card-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+    .stack-card-body {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .license-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--green);
+      border: 1px solid rgba(71,232,160,0.3);
+      padding: 3px 8px;
+      margin-top: 12px;
+    }
+
+    /* ── CTA ── */
+    .cta-section {
+      padding: 120px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .cta-section::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 50%, rgba(232,197,71,0.05) 0%, transparent 70%);
+    }
+    .cta-section .section-title {
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .cta-section p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 48px;
+      position: relative;
+    }
+    .cta-buttons {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    footer p {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .footer-links {
+      display: flex;
+      gap: 24px;
+    }
+    .footer-links a {
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--text); }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      nav { padding: 16px 24px; }
+      .nav-links { display: none; }
+      .hero { grid-template-columns: 1fr; padding: 100px 24px 60px; }
+      .hero-left { padding-right: 0; margin-bottom: 60px; }
+      .hero-right { justify-content: flex-start; }
+      .section { padding: 60px 24px; }
+      .flow { grid-template-columns: 1fr 1fr; gap: 40px; }
+      .flow::before { display: none; }
+      .features-grid { grid-template-columns: 1fr; }
+      .categories-inner { grid-template-columns: 1fr; gap: 40px; }
+      .stack-grid { grid-template-columns: 1fr; }
+      footer { flex-direction: column; gap: 20px; text-align: center; }
+      .divider { margin: 0 24px; }
+      .cta-section { padding: 80px 24px; }
+      .cta-buttons { flex-direction: column; align-items: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav id="nav">
+  <a class="nav-logo" href="#">
+    <span class="nav-logo-dot"></span>
+    VoiceNotes
+  </a>
+  <ul class="nav-links">
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#stack">Stack</a></li>
+  </ul>
+  <a class="nav-cta" href="https://github.com/likhith1542/voicenotes" target="_blank">
+    View on GitHub →
+  </a>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-left">
+    <div class="hero-tag">
+      <span>🎙</span>
+      #30AppsIn30Days · Day N
+    </div>
+    <h1 class="hero-title">
+      Speak.<br>
+      <em>Structure.</em><br>
+      Save.
+    </h1>
+    <p class="hero-sub">
+      Record a voice note. Whisper transcribes it.
+      An on-device LLM removes the filler words,
+      infers structure, and saves a clean markdown note.
+      No cloud. No subscriptions. Just your voice.
+    </p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="https://github.com/likhith1542/voicenotes" target="_blank">
+        ↓ Get the Code
+      </a>
+      <a class="btn-ghost" href="#how">
+        See how it works →
+      </a>
+    </div>
+  </div>
+  <div class="hero-right">
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-status">
+            <span>VoiceNotes</span>
+            <span class="status-badge">ON-DEVICE</span>
+          </div>
+          <div class="phone-title">Notes</div>
+          <div class="phone-count">4 notes</div>
+
+          <div class="note-card">
+            <div class="note-card-header">
+              <span class="note-badge badge-idea">💡 Idea</span>
+              <span class="note-date">Today, 2:14 PM</span>
+            </div>
+            <div class="note-title">App for habit tracking runs</div>
+            <div class="note-preview">Use GPS + streak system to gamify daily running...</div>
+          </div>
+
+          <div class="note-card">
+            <div class="note-card-header">
+              <span class="note-badge badge-todo">✅ To-Do</span>
+              <span class="note-date">Today, 11:30 AM</span>
+            </div>
+            <div class="note-title">Weekend groceries & tasks</div>
+            <div class="note-preview">- [ ] Buy olive oil · - [ ] Call dentist...</div>
+          </div>
+
+          <div class="note-card">
+            <div class="note-card-header">
+              <span class="note-badge badge-meeting">🤝 Meeting</span>
+              <span class="note-date">Yesterday</span>
+            </div>
+            <div class="note-title">Q3 retrospective notes</div>
+            <div class="note-preview">## Action Items: Ship dashboard by Friday...</div>
+          </div>
+        </div>
+      </div>
+      <div class="recording-ring">
+        <div class="recording-dot"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- How it works -->
+<section class="section" id="how">
+  <div class="section-label">// process</div>
+  <h2 class="section-title">How it <em>works</em></h2>
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-num">01</div>
+      <div class="flow-step-title">Record</div>
+      <div class="flow-step-body">Tap the mic. Speak naturally — filler words and all. Stop when done.</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">02</div>
+      <div class="flow-step-title">Transcribe</div>
+      <div class="flow-step-body">Whisper Small converts your audio to raw text at 16kHz with high accuracy.</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">03</div>
+      <div class="flow-step-title">Structure</div>
+      <div class="flow-step-body">Gemma 3 4B removes fillers, detects note type, formats markdown, extracts action items.</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">04</div>
+      <div class="flow-step-title">Save</div>
+      <div class="flow-step-body">Stored locally in SQLite. Categorised. Searchable. Never leaves your device.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- Features -->
+<section class="section" id="features">
+  <div class="section-label">// features</div>
+  <h2 class="section-title">Built for <em>real use</em></h2>
+  <div class="features-grid">
+    <div class="feature">
+      <div class="feature-icon">🔒</div>
+      <div class="feature-title">Fully private</div>
+      <div class="feature-body">Audio processed on-device. No analytics, no telemetry, no cloud sync. What you say stays on your phone.</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">✂️</div>
+      <div class="feature-title">Filler removal</div>
+      <div class="feature-body">Strips um, uh, like, you know, basically and 15+ other fillers. Your notes sound like you meant them.</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🗂</div>
+      <div class="feature-title">Auto-categorised</div>
+      <div class="feature-body">Meeting notes get headers. Todos get checkboxes. Ideas get headlines. The LLM picks the right format every time.</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">⚡️</div>
+      <div class="feature-title">Action items</div>
+      <div class="feature-body">Anything you say you need to do gets extracted into a separate action items list automatically.</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🔍</div>
+      <div class="feature-title">Full-text search</div>
+      <div class="feature-body">Search across titles, bodies and raw transcripts. Filter by category. Find anything instantly.</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">📤</div>
+      <div class="feature-title">Share & export</div>
+      <div class="feature-body">Copy to clipboard or share the structured markdown note anywhere with one tap.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Categories -->
+<section class="categories">
+  <div class="categories-inner">
+    <div class="categories-left">
+      <div class="section-label">// categories</div>
+      <h2 class="section-title">Six note types,<br><em>zero configuration</em></h2>
+      <p>The LLM automatically detects what kind of note you're taking and formats it appropriately — you never have to choose a template.</p>
+      <div class="cat-pills">
+        <span class="cat-pill">🤝 Meeting</span>
+        <span class="cat-pill">💡 Idea</span>
+        <span class="cat-pill">✅ To-Do</span>
+        <span class="cat-pill">📓 Journal</span>
+        <span class="cat-pill">🧠 Learning</span>
+        <span class="cat-pill">📝 General</span>
+      </div>
+    </div>
+    <div class="categories-right">
+      <div class="transcript-demo">
+        <div class="demo-header">
+          <span class="demo-dot" style="background:#e84747"></span>
+          <span class="demo-dot" style="background:#e8c547"></span>
+          <span class="demo-dot" style="background:#47e8a0"></span>
+          &nbsp; Raw transcript
+        </div>
+        <div class="demo-body">
+          <div class="demo-raw">
+            "um so I need to like uh finish the landing page today and also um you know reach out to the designer about the icons and basically ship the update by Friday I mean that's the plan right"
+          </div>
+          <div class="demo-arrow">↓ STRUCTURED BY LLM</div>
+          <div class="demo-structured">
+            <div class="ds-title">Ship update by Friday</div>
+            <div class="checkitem">- [ ] Finish the landing page</div>
+            <div class="checkitem">- [ ] Reach out to designer about icons</div>
+            <div class="checkitem">- [ ] Ship the update by Friday</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stack -->
+<section class="stack-section" id="stack">
+  <div class="section-label">// open source stack</div>
+  <h2 class="section-title">Every component,<br><em>open source</em></h2>
+  <div class="stack-grid">
+    <div class="stack-card">
+      <div class="stack-card-label">Speech-to-Text</div>
+      <div class="stack-card-title">OpenAI Whisper Small</div>
+      <div class="stack-card-body">Runs via sherpa-onnx or a local FastAPI server. 16kHz mono WAV input. 99-language support. Accurate enough that you'll stop correcting.</div>
+      <span class="license-badge">MIT</span>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-label">Language Model</div>
+      <div class="stack-card-title">Gemma 3 4B Q4</div>
+      <div class="stack-card-body">Handles filler removal, structure detection, markdown formatting and action item extraction in a single pass. Runs via Ollama on your Mac or on-device.</div>
+      <span class="license-badge">Apache 2.0</span>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-label">Mobile Framework</div>
+      <div class="stack-card-title">Flutter</div>
+      <div class="stack-card-body">Cross-platform. One codebase for Android and iOS. IBM Plex Mono + DM Serif Display for a typeface pairing that feels intentional.</div>
+      <span class="license-badge">BSD-3</span>
+    </div>
+    <div class="stack-card">
+      <div class="stack-card-label">Local Storage</div>
+      <div class="stack-card-title">SQLite via sqflite</div>
+      <div class="stack-card-body">Notes stored locally. Full-text search across title, body and raw transcript. No backend, no account, no sync. Yours forever.</div>
+      <span class="license-badge">MIT</span>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="section-label">// get started</div>
+  <h2 class="section-title">Built in a day.<br><em>Used every day.</em></h2>
+  <p>Part of the #30AppsIn30Days challenge. Free and open source forever.</p>
+  <div class="cta-buttons">
+    <a class="btn-primary" href="https://github.com/likhith1542/voicenotes" target="_blank">
+      ↓ Clone on GitHub
+    </a>
+    <a class="btn-ghost" href="https://github.com/likhith1542/voicenotes/releases" target="_blank">
+      Download APK →
+    </a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>© 2025 Likhith · <a href="https://github.com/likhith1542" style="color:var(--muted);text-decoration:none">@likhith1542</a></p>
+  <div class="footer-links">
+    <a href="https://github.com/likhith1542/voicenotes">GitHub</a>
+    <a href="https://github.com/likhith1542/voicenotes/issues">Issues</a>
+    <a href="https://twitter.com/likhith1542">Twitter / X</a>
+  </div>
+</footer>
+
+<script>
+  // Nav scroll effect
+  const nav = document.getElementById('nav');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 40);
+  });
+
+  // Intersection observer for reveal animations
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry, i) => {
+      if (entry.isIntersecting) {
+        setTimeout(() => entry.target.classList.add('visible'), i * 80);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.flow-step, .feature, .stack-card').forEach(el => {
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>
